@@ -1,0 +1,16 @@
+# Runtime
+fastapi==0.139.0
+uvicorn[standard]==0.51.0
+pdfplumber==0.11.10
+anthropic==0.116.0
+pydantic==2.13.4
+python-dotenv==1.2.2
+python-multipart==0.0.32
+
+# Sample-document generation
+reportlab==5.0.0
+
+# Development / testing
+ruff==0.15.21
+pytest==9.1.1
+httpx==0.28.1

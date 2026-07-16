@@ -1,0 +1,18 @@
+# Tool configuration only — dependencies live in requirements.txt.
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["venv"]
+
+[tool.ruff.lint]
+# E/F: pycodestyle + pyflakes defaults; I: import sorting (isort);
+# UP: modernize syntax (pyupgrade); B: likely bugs (flake8-bugbear);
+# SIM: simplifiable code.
+select = ["E", "F", "I", "UP", "B", "SIM"]
+# E402 (import not at top of file) is intentional in app/main.py:
+# load_dotenv() must run before app modules that read env vars are imported.
+per-file-ignores = { "app/main.py" = ["E402"] }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
