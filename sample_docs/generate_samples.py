@@ -37,14 +37,20 @@ class Invoice:
 
     @property
     def subtotal(self) -> float:
-        return sum(qty * price for _, qty, price in self.items)
+        """Sum of all line amounts before tax."""
+        amount = 0.0
+        for _description, quantity, unit_price in self.items:
+            amount += quantity * unit_price
+        return amount
 
     @property
     def tax(self) -> float:
+        """Tax owed on the subtotal, rounded to cents."""
         return round(self.subtotal * self.tax_rate, 2)
 
     @property
     def total(self) -> float:
+        """Final amount due (subtotal + tax)."""
         return round(self.subtotal + self.tax, 2)
 
 
@@ -83,60 +89,76 @@ SAMPLES = [
 ]
 
 
+class LineWriter:
+    """Writes lines of text top-to-bottom on a PDF canvas, tracking the vertical position.
+
+    ReportLab has no concept of "the next line" — every drawString call needs
+    explicit x/y coordinates. This class remembers the current y position so
+    the layout code below reads like a sequence of print statements.
+    """
+
+    def __init__(self, canvas: Canvas, x: float, y: float) -> None:
+        self.canvas = canvas
+        self.x = x
+        self.y = y
+
+    def write(self, text: str, size: int = 10, dy: float = 14, font: str = "Helvetica") -> None:
+        """Draw one line of text, then move the cursor down by dy points."""
+        self.canvas.setFont(font, size)
+        self.canvas.drawString(self.x, self.y, text)
+        self.y -= dy
+
+    def skip(self, dy: float) -> None:
+        """Move the cursor down without drawing anything."""
+        self.y -= dy
+
+
 def build_invoice_pdf(invoice: Invoice, path: Path) -> None:
     """Render one invoice to a single-page PDF at the given path."""
     canvas = Canvas(str(path), pagesize=LETTER)
-    width, height = LETTER
+    page_height = LETTER[1]
     margin = 1 * inch
-    y = height - margin
+    writer = LineWriter(canvas, x=margin, y=page_height - margin)
 
-    def line(text: str, size: int = 10, dy: float = 14, font: str = "Helvetica") -> None:
-        # Closure over `y`: each call draws a line and advances the cursor.
-        nonlocal y
-        canvas.setFont(font, size)
-        canvas.drawString(margin, y, text)
-        y -= dy
+    writer.write("INVOICE", size=20, dy=30, font="Helvetica-Bold")
+    writer.write(f"Invoice number: {invoice.number}")
+    writer.write(f"Invoice date: {invoice.invoice_date}")
+    writer.write(f"Due date: {invoice.due_date}", dy=24)
 
-    line("INVOICE", size=20, dy=30, font="Helvetica-Bold")
-    line(f"Invoice number: {invoice.number}")
-    line(f"Invoice date: {invoice.invoice_date}")
-    line(f"Due date: {invoice.due_date}", dy=24)
+    writer.write("From:", font="Helvetica-Bold")
+    writer.write(invoice.vendor_name)
+    writer.write(invoice.vendor_address, dy=24)
 
-    line("From:", font="Helvetica-Bold")
-    line(invoice.vendor_name)
-    line(invoice.vendor_address, dy=24)
+    writer.write("Bill to:", font="Helvetica-Bold")
+    writer.write(invoice.customer_name)
+    writer.write(invoice.customer_address, dy=30)
 
-    line("Bill to:", font="Helvetica-Bold")
-    line(invoice.customer_name)
-    line(invoice.customer_address, dy=30)
+    # The line-item table is plain text in a monospaced font (Courier), using
+    # format specs to pad each value into a fixed-width column: {x:<48} means
+    # left-aligned in 48 characters, {x:>12,.2f} right-aligned in 12 with
+    # thousands separators and 2 decimals. {qty:>6g} drops trailing zeros
+    # (prints "2" not "2.0", but keeps "3.5").
+    header = f"{'Description':<48}{'Qty':>6}{'Unit price':>14}{'Amount':>12}"
+    writer.write(header, font="Courier-Bold")
+    for description, quantity, unit_price in invoice.items:
+        amount = quantity * unit_price
+        row = f"{description:<48}{quantity:>6g}{unit_price:>14,.2f}{amount:>12,.2f}"
+        writer.write(row, font="Courier")
+    writer.skip(10)
 
-    line(
-        f"{'Description':<48}{'Qty':>6}{'Unit price':>14}{'Amount':>12}",
-        font="Courier-Bold",
-    )
-    for description, qty, price in invoice.items:
-        line(
-            f"{description:<48}{qty:>6g}{price:>14,.2f}{qty * price:>12,.2f}",
-            font="Courier",
-        )
-    y -= 10
-
-    line(f"{'Subtotal:':>68}{invoice.subtotal:>12,.2f}", font="Courier")
-    if invoice.tax_rate:
-        line(
-            f"{'Tax (' + format(invoice.tax_rate * 100, '.2f') + '%):':>68}{invoice.tax:>12,.2f}",
-            font="Courier",
-        )
-    line(
-        f"{'Total due (' + invoice.currency + '):':>68}{invoice.total:>12,.2f}",
-        font="Courier-Bold",
-    )
+    writer.write(f"{'Subtotal:':>68}{invoice.subtotal:>12,.2f}", font="Courier")
+    if invoice.tax_rate > 0:
+        tax_label = f"Tax ({invoice.tax_rate * 100:.2f}%):"
+        writer.write(f"{tax_label:>68}{invoice.tax:>12,.2f}", font="Courier")
+    total_label = f"Total due ({invoice.currency}):"
+    writer.write(f"{total_label:>68}{invoice.total:>12,.2f}", font="Courier-Bold")
 
     canvas.showPage()
     canvas.save()
 
 
 def main() -> None:
+    """Write every sample invoice into this script's directory."""
     for invoice in SAMPLES:
         path = OUTPUT_DIR / invoice.filename
         build_invoice_pdf(invoice, path)

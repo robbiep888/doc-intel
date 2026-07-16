@@ -19,31 +19,24 @@ class NoTextLayerError(Exception):
 
 
 def extract_text(pdf_bytes: bytes) -> str:
-    """Extract the text layer from a digital PDF.
-
-    Args:
-        pdf_bytes: Raw bytes of the uploaded PDF file.
-
-    Returns:
-        The concatenated text of all pages, separated by blank lines.
-
-    Raises:
-        InvalidPDFError: If the bytes cannot be parsed as a PDF.
-        NoTextLayerError: If the PDF has no text layer (e.g. a scanned image).
-    """
+    """Pull the text layer out of a digital PDF, one string for the whole document."""
     try:
         # pdfplumber wants a file-like object; BytesIO wraps the in-memory
         # upload so we never touch the filesystem.
         with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
-            # extract_text() returns None for pages with no text layer, so
-            # filter those out before joining.
-            pages = [page.extract_text() for page in pdf.pages]
+            page_texts = []
+            for page in pdf.pages:
+                page_text = page.extract_text()
+                # extract_text() returns None for pages with no text layer
+                # (e.g. pure images), so skip those.
+                if page_text:
+                    page_texts.append(page_text)
     # pdfplumber wraps every pdfminer parsing failure in PdfminerException,
     # so one except clause covers corrupt files, non-PDFs, bad xrefs, etc.
     except PdfminerException as exc:
         raise InvalidPDFError("File could not be parsed as a PDF.") from exc
 
-    text = "\n\n".join(p for p in pages if p)
+    text = "\n\n".join(page_texts)
     if not text.strip():
         raise NoTextLayerError(
             "PDF contains no extractable text. It may be a scanned document; "

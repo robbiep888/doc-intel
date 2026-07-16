@@ -14,6 +14,7 @@ exactly once before giving up.
 import os
 
 import anthropic
+from anthropic.types import Message, ToolUseBlock
 from pydantic import ValidationError
 
 from app.models import InvoiceData
@@ -55,6 +56,7 @@ _client: anthropic.Anthropic | None = None
 
 
 def _get_client() -> anthropic.Anthropic:
+    """Return the shared Anthropic client, creating it on first use."""
     global _client
     if _client is None:
         if not os.environ.get("ANTHROPIC_API_KEY"):
@@ -65,20 +67,41 @@ def _get_client() -> anthropic.Anthropic:
     return _client
 
 
+def _find_tool_use(response: Message) -> ToolUseBlock:
+    """Return the tool_use block from an API response."""
+    for block in response.content:
+        if block.type == "tool_use":
+            return block
+    # Should never happen: tool_choice forces a tool call. Guard anyway so a
+    # surprise API change fails loudly instead of with a confusing NameError.
+    raise ExtractionFailedError("Model response contained no tool call.")
+
+
+def _validation_feedback(
+    response: Message, tool_use: ToolUseBlock, error: ValidationError
+) -> list[dict]:
+    """Build the messages that report a validation failure back to the model."""
+    error_report = (
+        "The extracted data failed schema validation:\n"
+        f"{error}\n\n"
+        "Call record_invoice again with corrected data."
+    )
+    # The API requires every tool_use block to be answered by a tool_result in
+    # the next user turn, so the correction travels as a failed tool result —
+    # both the correct protocol and a precise retry signal.
+    tool_result = {
+        "type": "tool_result",
+        "tool_use_id": tool_use.id,
+        "is_error": True,
+        "content": error_report,
+    }
+    assistant_turn = {"role": "assistant", "content": response.content}
+    user_turn = {"role": "user", "content": [tool_result]}
+    return [assistant_turn, user_turn]
+
+
 def extract_invoice(document_text: str) -> InvoiceData:
-    """Extract structured invoice data from raw document text.
-
-    Args:
-        document_text: Plain text pulled from the PDF.
-
-    Returns:
-        A validated InvoiceData instance.
-
-    Raises:
-        MissingAPIKeyError: If no API key is configured.
-        ExtractionFailedError: If validation still fails after one retry.
-        anthropic.APIError: On network/API failures (handled by the caller).
-    """
+    """Ask Claude to extract invoice data from raw text, validated against the schema."""
     client = _get_client()
     model = os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL)
 
@@ -102,33 +125,12 @@ def extract_invoice(document_text: str) -> InvoiceData:
             messages=messages,
         )
 
-        tool_use = next(block for block in response.content if block.type == "tool_use")
+        tool_use = _find_tool_use(response)
         try:
             return InvoiceData.model_validate(tool_use.input)
-        except ValidationError as exc:
-            last_error = exc
-            # Feed the validation error back as a failed tool result. The API
-            # requires every tool_use block to be answered by a tool_result in
-            # the next user turn, so this is both the correct protocol and a
-            # precise correction signal for the retry.
-            messages.append({"role": "assistant", "content": response.content})
-            messages.append(
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "tool_result",
-                            "tool_use_id": tool_use.id,
-                            "is_error": True,
-                            "content": (
-                                "The extracted data failed schema validation:\n"
-                                f"{exc}\n\n"
-                                "Call record_invoice again with corrected data."
-                            ),
-                        }
-                    ],
-                }
-            )
+        except ValidationError as error:
+            last_error = error
+            messages.extend(_validation_feedback(response, tool_use, error))
 
     raise ExtractionFailedError(
         f"Model output failed validation after {MAX_ATTEMPTS} attempts: {last_error}"

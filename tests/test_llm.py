@@ -32,7 +32,7 @@ INVALID_INVOICE = {"invoice_number": "INV-1"}
 
 
 def _tool_response(tool_input: dict) -> SimpleNamespace:
-    """Mimic the shape of an API response whose content is one tool_use block."""
+    """Build an object shaped like an API response whose content is one tool_use block."""
     block = SimpleNamespace(
         type="tool_use", id="toolu_test", name="record_invoice", input=tool_input
     )
@@ -40,34 +40,37 @@ def _tool_response(tool_input: dict) -> SimpleNamespace:
 
 
 class FakeMessages:
+    """Stands in for client.messages: records calls, returns scripted responses."""
+
     def __init__(self, responses: list[SimpleNamespace]) -> None:
         self._responses = responses
         self.calls: list[dict] = []
 
     def create(self, **kwargs) -> SimpleNamespace:
+        """Record the call, then return the next scripted response in order."""
         self.calls.append(kwargs)
-        return self._responses[len(self.calls) - 1]
+        response_index = len(self.calls) - 1
+        return self._responses[response_index]
 
 
 class FakeClient:
+    """Stands in for anthropic.Anthropic: no network, no API key needed."""
+
     def __init__(self, responses: list[SimpleNamespace]) -> None:
         self.messages = FakeMessages(responses)
 
 
-@pytest.fixture
-def use_fake_client(monkeypatch: pytest.MonkeyPatch):
-    """Install a fake Anthropic client; returns a factory taking scripted responses."""
-
-    def _install(responses: list[SimpleNamespace]) -> FakeClient:
-        client = FakeClient(responses)
-        monkeypatch.setattr(llm, "_get_client", lambda: client)
-        return client
-
-    return _install
+def install_fake_client(
+    monkeypatch: pytest.MonkeyPatch, responses: list[SimpleNamespace]
+) -> FakeClient:
+    """Make app.llm use a FakeClient that plays back the given responses."""
+    client = FakeClient(responses)
+    monkeypatch.setattr(llm, "_get_client", lambda: client)
+    return client
 
 
-def test_valid_response_on_first_attempt(use_fake_client) -> None:
-    client = use_fake_client([_tool_response(VALID_INVOICE)])
+def test_valid_response_on_first_attempt(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = install_fake_client(monkeypatch, [_tool_response(VALID_INVOICE)])
 
     result = llm.extract_invoice("some invoice text")
 
@@ -75,8 +78,10 @@ def test_valid_response_on_first_attempt(use_fake_client) -> None:
     assert len(client.messages.calls) == 1
 
 
-def test_retries_once_with_validation_error_feedback(use_fake_client) -> None:
-    client = use_fake_client([_tool_response(INVALID_INVOICE), _tool_response(VALID_INVOICE)])
+def test_retries_once_with_validation_error_feedback(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = install_fake_client(
+        monkeypatch, [_tool_response(INVALID_INVOICE), _tool_response(VALID_INVOICE)]
+    )
 
     result = llm.extract_invoice("some invoice text")
 
@@ -90,8 +95,10 @@ def test_retries_once_with_validation_error_feedback(use_fake_client) -> None:
     assert "validation" in tool_result["content"].lower()
 
 
-def test_gives_up_after_one_retry(use_fake_client) -> None:
-    client = use_fake_client([_tool_response(INVALID_INVOICE), _tool_response(INVALID_INVOICE)])
+def test_gives_up_after_one_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = install_fake_client(
+        monkeypatch, [_tool_response(INVALID_INVOICE), _tool_response(INVALID_INVOICE)]
+    )
 
     with pytest.raises(llm.ExtractionFailedError):
         llm.extract_invoice("some invoice text")
