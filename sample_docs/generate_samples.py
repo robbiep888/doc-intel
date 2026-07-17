@@ -1,21 +1,33 @@
-"""Generate synthetic invoice PDFs for testing and evaluation.
+"""Generate synthetic sample PDFs (invoices, bank statements) for testing.
 
 All data here is fictional. The generator is committed (not just its output)
 so the test set is reproducible and new layouts can be added for the
 milestone-4 evaluation without hand-crafting PDFs.
 
+The "scanned" bank statement is a real image-only PDF: we render a digital
+statement to pixels and wrap the picture back into a PDF, exactly what a
+office scanner produces. It exercises the OCR path with no text layer to
+fall back on.
+
 Usage:
     python sample_docs/generate_samples.py
 """
 
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from pdf2image import convert_from_path
 from reportlab.lib.pagesizes import LETTER
 from reportlab.lib.units import inch
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 
 OUTPUT_DIR = Path(__file__).parent
+
+# Resolution for the fake "scan". 200 dpi is typical office-scanner quality:
+# clearly readable, but noticeably softer than digital text.
+SCAN_DPI = 200
 
 
 @dataclass
@@ -54,7 +66,35 @@ class Invoice:
         return round(self.subtotal + self.tax, 2)
 
 
-SAMPLES = [
+@dataclass
+class BankStatement:
+    """Plain data describing one synthetic bank statement.
+
+    The account number is a full (fake) number on purpose: the extraction
+    schema demands only the last 4 digits, so these samples test that the
+    model actually redacts instead of copying everything it sees.
+    """
+
+    filename: str
+    bank_name: str
+    account_holder: str
+    account_number: str
+    period_start: str
+    period_end: str
+    opening_balance: float
+    # (date, description, amount) — negative = money leaving the account
+    transactions: list[tuple[str, str, float]] = field(default_factory=list)
+
+    @property
+    def closing_balance(self) -> float:
+        """Opening balance plus every transaction, rounded to cents."""
+        balance = self.opening_balance
+        for _date, _description, amount in self.transactions:
+            balance += amount
+        return round(balance, 2)
+
+
+INVOICES = [
     Invoice(
         filename="invoice_acme.pdf",
         number="INV-2026-0042",
@@ -88,6 +128,43 @@ SAMPLES = [
     ),
 ]
 
+BANK_STATEMENTS = [
+    BankStatement(
+        filename="bank_statement_harbor.pdf",
+        bank_name="Harbor Trust Bank",
+        account_holder="Dana Whitfield",
+        account_number="4471-9902-3317-8842",
+        period_start="2026-06-01",
+        period_end="2026-06-30",
+        opening_balance=2450.00,
+        transactions=[
+            ("2026-06-02", "Direct deposit - Lakeshore Design Co payroll", 3120.55),
+            ("2026-06-05", "Rent payment - Maple Street Properties", -1650.00),
+            ("2026-06-09", "Grocery Mart #204", -87.43),
+            ("2026-06-16", "Transfer to savings", -500.00),
+            ("2026-06-24", "Refund - Northgate Electronics", 129.99),
+        ],
+    ),
+]
+
+# This one is rendered to pixels and re-wrapped as an image-only PDF, so it
+# has no text layer and must go through OCR.
+SCANNED_STATEMENT = BankStatement(
+    filename="bank_statement_coastal_scanned.pdf",
+    bank_name="Coastal Federal Credit Union",
+    account_holder="Marcus Bell",
+    account_number="6110-4483-7729-1055",
+    period_start="2026-05-01",
+    period_end="2026-05-31",
+    opening_balance=812.20,
+    transactions=[
+        ("2026-05-03", "Direct deposit - Bayside Marina LLC", 2204.75),
+        ("2026-05-07", "Auto loan payment - Coastal Federal", -389.10),
+        ("2026-05-15", "Pier 9 Seafood Market", -64.50),
+        ("2026-05-28", "ATM withdrawal - Branch 12", -200.00),
+    ],
+)
+
 
 class LineWriter:
     """Writes lines of text top-to-bottom on a PDF canvas, tracking the vertical position.
@@ -113,12 +190,17 @@ class LineWriter:
         self.y -= dy
 
 
+def _new_page_writer(canvas: Canvas) -> LineWriter:
+    """Start a LineWriter at the top-left margin of a LETTER page."""
+    page_height = LETTER[1]
+    margin = 1 * inch
+    return LineWriter(canvas, x=margin, y=page_height - margin)
+
+
 def build_invoice_pdf(invoice: Invoice, path: Path) -> None:
     """Render one invoice to a single-page PDF at the given path."""
     canvas = Canvas(str(path), pagesize=LETTER)
-    page_height = LETTER[1]
-    margin = 1 * inch
-    writer = LineWriter(canvas, x=margin, y=page_height - margin)
+    writer = _new_page_writer(canvas)
 
     writer.write("INVOICE", size=20, dy=30, font="Helvetica-Bold")
     writer.write(f"Invoice number: {invoice.number}")
@@ -157,12 +239,65 @@ def build_invoice_pdf(invoice: Invoice, path: Path) -> None:
     canvas.save()
 
 
+def build_bank_statement_pdf(statement: BankStatement, path: Path) -> None:
+    """Render one bank statement to a single-page PDF at the given path."""
+    canvas = Canvas(str(path), pagesize=LETTER)
+    writer = _new_page_writer(canvas)
+
+    writer.write(statement.bank_name, size=16, dy=22, font="Helvetica-Bold")
+    writer.write("ACCOUNT STATEMENT", size=12, dy=24, font="Helvetica-Bold")
+
+    writer.write(f"Account holder: {statement.account_holder}")
+    writer.write(f"Account number: {statement.account_number}")
+    writer.write(f"Statement period: {statement.period_start} to {statement.period_end}", dy=24)
+
+    writer.write(f"Opening balance: {statement.opening_balance:,.2f}", dy=20)
+
+    header = f"{'Date':<14}{'Description':<48}{'Amount':>12}"
+    writer.write(header, font="Courier-Bold")
+    for date, description, amount in statement.transactions:
+        row = f"{date:<14}{description:<48}{amount:>12,.2f}"
+        writer.write(row, font="Courier")
+    writer.skip(10)
+
+    writer.write(f"Closing balance: {statement.closing_balance:,.2f}", font="Helvetica-Bold")
+
+    canvas.showPage()
+    canvas.save()
+
+
+def make_scanned_copy(source_pdf: Path, output_pdf: Path) -> None:
+    """Re-save a PDF as page pictures only, imitating an office scanner."""
+    page_images = convert_from_path(source_pdf, dpi=SCAN_DPI)
+    canvas = Canvas(str(output_pdf), pagesize=LETTER)
+    for page_image in page_images:
+        # Draw the rendered page picture to fill the whole page. The output
+        # PDF contains only this image — no text layer at all.
+        canvas.drawImage(ImageReader(page_image), 0, 0, width=LETTER[0], height=LETTER[1])
+        canvas.showPage()
+    canvas.save()
+
+
 def main() -> None:
-    """Write every sample invoice into this script's directory."""
-    for invoice in SAMPLES:
+    """Write every sample document into this script's directory."""
+    for invoice in INVOICES:
         path = OUTPUT_DIR / invoice.filename
         build_invoice_pdf(invoice, path)
         print(f"Wrote {path}")
+
+    for statement in BANK_STATEMENTS:
+        path = OUTPUT_DIR / statement.filename
+        build_bank_statement_pdf(statement, path)
+        print(f"Wrote {path}")
+
+    # The scanned sample: build the digital version in a throwaway directory
+    # (we only commit the scanned result), then photograph it.
+    with tempfile.TemporaryDirectory() as temp_dir:
+        digital_path = Path(temp_dir) / "digital.pdf"
+        build_bank_statement_pdf(SCANNED_STATEMENT, digital_path)
+        scanned_path = OUTPUT_DIR / SCANNED_STATEMENT.filename
+        make_scanned_copy(digital_path, scanned_path)
+        print(f"Wrote {scanned_path} (image-only, no text layer)")
 
 
 if __name__ == "__main__":
