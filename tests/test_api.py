@@ -1,4 +1,4 @@
-"""Tests for the HTTP layer: status codes and response shapes.
+"""Tests for the HTTP layer: status codes, parameters, and response shapes.
 
 The LLM call is monkeypatched out — these tests cover routing, upload
 validation, and error mapping, not the model.
@@ -9,37 +9,56 @@ from fastapi.testclient import TestClient
 
 from app import llm
 from app.main import app
-from app.models import InvoiceData
+from app.models import DocumentType
 
 client = TestClient(app)
 
-FAKE_RESULT = InvoiceData(
-    invoice_number="INV-1",
-    invoice_date="2026-01-15",
-    vendor_name="Vendor Co",
-    customer_name="Customer Co",
-    line_items=[],
-    subtotal="0.00",
-    total="0.00",
-    currency="USD",
-)
+FAKE_RESULT = {"invoice_number": "INV-1", "total": "20.00", "currency": "USD"}
 
 
 def _upload(content: bytes, content_type: str = "application/pdf") -> dict:
     return {"file": ("test.pdf", content, content_type)}
 
 
-def test_extract_returns_invoice_json(
+def _fake_extract(text: str, doc_type: DocumentType) -> dict:
+    return FAKE_RESULT
+
+
+def test_extract_returns_extracted_json(
     acme_invoice_pdf: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(llm, "extract_invoice", lambda text: FAKE_RESULT)
+    monkeypatch.setattr(llm, "extract_document", _fake_extract)
 
     response = client.post("/extract", files=_upload(acme_invoice_pdf))
 
     assert response.status_code == 200
-    body = response.json()
-    assert body["invoice_number"] == "INV-1"
-    assert body["currency"] == "USD"
+    assert response.json() == FAKE_RESULT
+
+
+def test_document_type_parameter_selects_the_schema(
+    acme_invoice_pdf: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen_types = []
+
+    def _spy_extract(text: str, doc_type: DocumentType) -> dict:
+        seen_types.append(doc_type.name)
+        return FAKE_RESULT
+
+    monkeypatch.setattr(llm, "extract_document", _spy_extract)
+
+    response = client.post("/extract?document_type=bank_statement", files=_upload(acme_invoice_pdf))
+
+    assert response.status_code == 200
+    assert seen_types == ["bank_statement"]
+
+
+def test_unknown_document_type_is_400_and_lists_valid_types() -> None:
+    response = client.post("/extract?document_type=receipt", files=_upload(b"%PDF-fake"))
+
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert "invoice" in detail
+    assert "bank_statement" in detail
 
 
 def test_rejects_non_pdf_content_type() -> None:
@@ -58,10 +77,10 @@ def test_rejects_unparseable_pdf() -> None:
 
 
 def test_llm_failure_maps_to_502(acme_invoice_pdf: bytes, monkeypatch: pytest.MonkeyPatch) -> None:
-    def _boom(text: str) -> InvoiceData:
+    def _boom(text: str, doc_type: DocumentType) -> dict:
         raise llm.ExtractionFailedError("validation failed twice")
 
-    monkeypatch.setattr(llm, "extract_invoice", _boom)
+    monkeypatch.setattr(llm, "extract_document", _boom)
 
     response = client.post("/extract", files=_upload(acme_invoice_pdf))
     assert response.status_code == 502

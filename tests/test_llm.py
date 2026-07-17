@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from app import llm
+from app.models import load_document_type
 
 VALID_INVOICE = {
     "invoice_number": "INV-1",
@@ -27,7 +28,7 @@ VALID_INVOICE = {
     "currency": "USD",
 }
 
-# Missing required fields -> Pydantic validation must fail.
+# Missing required fields -> schema validation must fail.
 INVALID_INVOICE = {"invoice_number": "INV-1"}
 
 
@@ -71,21 +72,27 @@ def install_fake_client(
 
 def test_valid_response_on_first_attempt(monkeypatch: pytest.MonkeyPatch) -> None:
     client = install_fake_client(monkeypatch, [_tool_response(VALID_INVOICE)])
+    invoice_type = load_document_type("invoice")
 
-    result = llm.extract_invoice("some invoice text")
+    result = llm.extract_document("some invoice text", invoice_type)
 
-    assert result.invoice_number == "INV-1"
+    assert result["invoice_number"] == "INV-1"
     assert len(client.messages.calls) == 1
+    # The tool Claude was forced to call must be built from the schema file.
+    request = client.messages.calls[0]
+    assert request["tool_choice"] == {"type": "tool", "name": "record_invoice"}
+    assert request["tools"][0]["input_schema"] == invoice_type.input_schema
 
 
 def test_retries_once_with_validation_error_feedback(monkeypatch: pytest.MonkeyPatch) -> None:
     client = install_fake_client(
         monkeypatch, [_tool_response(INVALID_INVOICE), _tool_response(VALID_INVOICE)]
     )
+    invoice_type = load_document_type("invoice")
 
-    result = llm.extract_invoice("some invoice text")
+    result = llm.extract_document("some invoice text", invoice_type)
 
-    assert result.total == result.subtotal
+    assert result["total"] == "20.00"
     assert len(client.messages.calls) == 2
     # The retry request must carry the error back as a tool_result.
     retry_messages = client.messages.calls[1]["messages"]
@@ -99,8 +106,22 @@ def test_gives_up_after_one_retry(monkeypatch: pytest.MonkeyPatch) -> None:
     client = install_fake_client(
         monkeypatch, [_tool_response(INVALID_INVOICE), _tool_response(INVALID_INVOICE)]
     )
+    invoice_type = load_document_type("invoice")
 
     with pytest.raises(llm.ExtractionFailedError):
-        llm.extract_invoice("some invoice text")
+        llm.extract_document("some invoice text", invoice_type)
 
     assert len(client.messages.calls) == 2
+
+
+def test_rejects_malformed_money_string(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The schema's money pattern must catch prose like 'twenty dollars'."""
+    bad_money = dict(VALID_INVOICE, total="twenty dollars")
+    install_fake_client(monkeypatch, [_tool_response(bad_money), _tool_response(bad_money)])
+    invoice_type = load_document_type("invoice")
+
+    with pytest.raises(llm.ExtractionFailedError) as exc_info:
+        llm.extract_document("some invoice text", invoice_type)
+
+    # The error should point at the offending field, not just say "invalid".
+    assert "total" in str(exc_info.value)
