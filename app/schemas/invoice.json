@@ -1,0 +1,102 @@
+{
+  "description": "An invoice: a bill from a vendor to a customer, listing goods or services sold and the amount owed.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "The invoice's identifier, exactly as printed on the document."
+      },
+      "invoice_date": {
+        "type": "string",
+        "format": "date",
+        "description": "Date the invoice was issued, as YYYY-MM-DD."
+      },
+      "due_date": {
+        "type": ["string", "null"],
+        "format": "date",
+        "description": "Payment due date as YYYY-MM-DD, or null if the document does not state one."
+      },
+      "vendor_name": {
+        "type": "string",
+        "description": "Name of the company issuing the invoice."
+      },
+      "vendor_address": {
+        "type": ["string", "null"],
+        "description": "The vendor's postal address, or null if not stated."
+      },
+      "customer_name": {
+        "type": "string",
+        "description": "Name of the party being billed."
+      },
+      "customer_address": {
+        "type": ["string", "null"],
+        "description": "The customer's postal address, or null if not stated."
+      },
+      "line_items": {
+        "type": "array",
+        "description": "Every billable line on the invoice, in the order printed.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "type": "string",
+              "description": "What was sold, as written on the invoice."
+            },
+            "quantity": {
+              "type": "number",
+              "description": "Number of units. Use 1 if the invoice does not state a quantity."
+            },
+            "unit_price": {
+              "type": "string",
+              "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+              "description": "Price per unit as a plain decimal string with exactly two decimals, e.g. \"149.00\". No currency symbols or thousands separators."
+            },
+            "total": {
+              "type": "string",
+              "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+              "description": "Line total as a plain decimal string with exactly two decimals."
+            }
+          },
+          "required": ["description", "quantity", "unit_price", "total"],
+          "additionalProperties": false
+        }
+      },
+      "subtotal": {
+        "type": "string",
+        "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+        "description": "Sum of line totals before tax, as a plain decimal string, e.g. \"739.00\"."
+      },
+      "tax": {
+        "type": ["string", "null"],
+        "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+        "description": "Tax amount as a plain decimal string, or null if the invoice shows no tax."
+      },
+      "total": {
+        "type": "string",
+        "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+        "description": "Final amount due, as a plain decimal string."
+      },
+      "currency": {
+        "type": "string",
+        "pattern": "^[A-Z]{3}$",
+        "description": "ISO 4217 currency code, e.g. USD or EUR."
+      }
+    },
+    "required": [
+      "invoice_number",
+      "invoice_date",
+      "due_date",
+      "vendor_name",
+      "vendor_address",
+      "customer_name",
+      "customer_address",
+      "line_items",
+      "subtotal",
+      "tax",
+      "total",
+      "currency"
+    ],
+    "additionalProperties": false
+  }
+}

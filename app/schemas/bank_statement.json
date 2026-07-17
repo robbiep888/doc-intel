@@ -1,0 +1,72 @@
+{
+  "description": "A bank statement: a bank's periodic summary of one account's activity, showing balances and a list of transactions.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "account_holder": {
+        "type": "string",
+        "description": "Name of the person or company that owns the account."
+      },
+      "account_number_last4": {
+        "type": "string",
+        "pattern": "^[0-9]{4}$",
+        "description": "ONLY the last 4 digits of the account number. Never include the full account number, even if the statement shows it."
+      },
+      "statement_period_start": {
+        "type": "string",
+        "format": "date",
+        "description": "First day covered by the statement, as YYYY-MM-DD."
+      },
+      "statement_period_end": {
+        "type": "string",
+        "format": "date",
+        "description": "Last day covered by the statement, as YYYY-MM-DD."
+      },
+      "opening_balance": {
+        "type": "string",
+        "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+        "description": "Account balance at the start of the period, as a plain decimal string with exactly two decimals, e.g. \"2450.00\". No currency symbols or thousands separators."
+      },
+      "closing_balance": {
+        "type": "string",
+        "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+        "description": "Account balance at the end of the period, as a plain decimal string."
+      },
+      "transactions": {
+        "type": "array",
+        "description": "Every transaction listed on the statement, in the order printed.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "date": {
+              "type": "string",
+              "format": "date",
+              "description": "Date the transaction posted, as YYYY-MM-DD."
+            },
+            "description": {
+              "type": "string",
+              "description": "The transaction description, exactly as printed."
+            },
+            "amount": {
+              "type": "string",
+              "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+              "description": "Transaction amount as a plain decimal string. Negative for money leaving the account (withdrawals, payments), positive for money coming in (deposits)."
+            }
+          },
+          "required": ["date", "description", "amount"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "account_holder",
+      "account_number_last4",
+      "statement_period_start",
+      "statement_period_end",
+      "opening_balance",
+      "closing_balance",
+      "transactions"
+    ],
+    "additionalProperties": false
+  }
+}

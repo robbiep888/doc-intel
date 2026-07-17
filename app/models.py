@@ -1,48 +1,55 @@
-"""Pydantic models defining the structured data we extract from documents.
+"""Document type definitions, loaded from JSON schema files.
 
-Milestone 1 ships a single hardcoded invoice schema. In milestone 2 this
-becomes a pluggable per-document-type schema system under app/schemas/.
+Each supported document type is one file in app/schemas/ (invoice.json,
+bank_statement.json, ...). The file holds a plain-English description and a
+JSON Schema describing the fields to extract. Adding a new document type
+means adding one file there — no code changes.
 """
 
-from datetime import date
-from decimal import Decimal
+import json
+from dataclasses import dataclass
+from pathlib import Path
 
-from pydantic import BaseModel, Field
-
-
-class LineItem(BaseModel):
-    """A single billable line on an invoice."""
-
-    description: str = Field(description="What was sold, as written on the invoice.")
-    quantity: float = Field(description="Number of units. Use 1 if not stated.")
-    unit_price: Decimal = Field(description="Price per unit, without currency symbol.")
-    total: Decimal = Field(description="Line total (quantity x unit_price).")
+SCHEMAS_DIR = Path(__file__).parent / "schemas"
 
 
-class InvoiceData(BaseModel):
-    """Structured contents of an invoice.
+class UnknownDocumentTypeError(Exception):
+    """The requested document type has no schema file in app/schemas/."""
 
-    Money fields use Decimal, not float: floats cannot represent values like
-    0.1 exactly, and rounding errors are unacceptable in financial data.
-    Pydantic serializes Decimal as a JSON string (e.g. "1234.50") to preserve
-    exactness on the wire.
-    """
 
-    invoice_number: str = Field(description="The invoice's identifier, exactly as printed.")
-    invoice_date: date = Field(description="Date the invoice was issued (ISO 8601).")
-    due_date: date | None = Field(
-        default=None, description="Payment due date (ISO 8601), or null if not stated."
+# frozen=True makes instances read-only after creation: a loaded definition
+# is reference data, and nothing should be able to modify it mid-request.
+@dataclass(frozen=True)
+class DocumentType:
+    """One supported document type, as defined by its schema file."""
+
+    name: str
+    description: str
+    input_schema: dict
+
+
+def list_document_types() -> list[str]:
+    """Return the names of all supported document types, one per schema file."""
+    names = []
+    for schema_file in sorted(SCHEMAS_DIR.glob("*.json")):
+        names.append(schema_file.stem)
+    return names
+
+
+def load_document_type(name: str) -> DocumentType:
+    """Load one document type's definition from its JSON schema file."""
+    valid_names = list_document_types()
+    # Checking against the directory listing (instead of building a path from
+    # user input) also blocks path tricks like name="../../etc/passwd".
+    if name not in valid_names:
+        raise UnknownDocumentTypeError(
+            f"Unknown document type '{name}'. Valid types: {', '.join(valid_names)}."
+        )
+
+    schema_path = SCHEMAS_DIR / f"{name}.json"
+    file_contents = json.loads(schema_path.read_text())
+    return DocumentType(
+        name=name,
+        description=file_contents["description"],
+        input_schema=file_contents["input_schema"],
     )
-    vendor_name: str = Field(description="Name of the company issuing the invoice.")
-    vendor_address: str | None = Field(
-        default=None, description="Vendor's postal address, or null if not stated."
-    )
-    customer_name: str = Field(description="Name of the party being billed.")
-    customer_address: str | None = Field(
-        default=None, description="Customer's postal address, or null if not stated."
-    )
-    line_items: list[LineItem] = Field(description="Every billable line on the invoice.")
-    subtotal: Decimal = Field(description="Sum of line totals before tax.")
-    tax: Decimal | None = Field(default=None, description="Tax amount, or null if no tax is shown.")
-    total: Decimal = Field(description="Final amount due.")
-    currency: str = Field(description="ISO 4217 currency code, e.g. USD or EUR.")
