@@ -8,6 +8,10 @@ python-dotenv==1.2.2
 python-multipart==0.0.32
 jsonschema==4.26.0
 
+# Postgres storage (connection details come from DATABASE_URL only)
+psycopg[binary]==3.3.4
+psycopg-pool==3.3.1
+
 # OCR fallback for scanned PDFs (also requires system packages:
 # brew install tesseract poppler)
 pytesseract==0.3.13
