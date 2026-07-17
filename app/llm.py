@@ -128,10 +128,15 @@ def _validation_feedback(
     return [assistant_turn, user_turn]
 
 
+def current_model_name() -> str:
+    """The model extract_document will use: ANTHROPIC_MODEL or the default."""
+    return os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL)
+
+
 def extract_document(document_text: str, doc_type: DocumentType) -> dict:
     """Ask Claude to extract one document's data, validated against its schema."""
     client = _get_client()
-    model = os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL)
+    model = current_model_name()
     tool = _build_tool(doc_type)
     system_prompt = SYSTEM_PROMPT_TEMPLATE.format(
         description=doc_type.description, tool_name=tool["name"]
