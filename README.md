@@ -3,10 +3,11 @@
 A document intelligence pipeline: upload a messy PDF (invoice, bank statement,
 tax form, ...), get validated, structured JSON out.
 
-> **Status: milestone 2 of 4.** Current scope: invoices and bank statements,
-> digital or scanned (automatic OCR fallback), through a single `/extract`
-> endpoint. Coming next: Postgres persistence with review endpoints, then a
-> review UI and an evaluation suite with accuracy numbers.
+> **Status: milestone 3 of 4.** Current scope: invoices and bank statements,
+> digital or scanned (automatic OCR fallback), extracted via `/extract` and
+> recorded in Postgres, with `/documents` endpoints to list and review
+> results. Coming next: a review UI and an evaluation suite with accuracy
+> numbers.
 
 ## How it works
 
@@ -52,7 +53,29 @@ curl -s -X POST "http://127.0.0.1:8000/extract?document_type=bank_statement" \
   -F "file=@sample_docs/bank_statement_coastal_scanned.pdf;type=application/pdf" | python3 -m json.tool
 ```
 
+Every extraction is recorded in Postgres and reviewable afterwards:
+
+```bash
+curl -s http://127.0.0.1:8000/documents | python3 -m json.tool          # recent documents
+curl -s http://127.0.0.1:8000/documents/1 | python3 -m json.tool        # one document + attempts
+```
+
 Interactive API docs: http://127.0.0.1:8000/docs
+
+## Storage
+
+Two tables: `documents` (one row per upload, including the extracted raw
+text) and `extractions` (one row per LLM attempt — failures included, so
+there's an audit trail). All connection details come from a single
+`DATABASE_URL` environment variable; the app never knows how Postgres is
+running, so switching from local Homebrew Postgres to a Dockerized or
+managed instance is a config change only.
+
+The storage layer is deliberately plain: raw SQL through psycopg with a
+connection pool, and an idempotent `schema.sql` applied at startup. A
+productionized version would adopt SQLAlchemy plus Alembic migrations once
+the schema starts evolving with data in place; at two tables, visible SQL
+is easier to read, review, and defend.
 
 ## Sample documents
 
