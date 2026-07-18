@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>doc-intel review</title>
+<style>
+  /* Deliberately minimal styling: the UI is a window onto the API. */
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.1rem; margin-top: 2rem; }
+  fieldset { border: 1px solid #ccc; border-radius: 6px; padding: 1rem; }
+  table { border-collapse: collapse; width: 100%; margin-top: 0.5rem; }
+  th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #ddd; font-size: 0.9rem; }
+  tr.clickable:hover { background: #f0f6ff; cursor: pointer; }
+  .status-succeeded { color: #167c2e; font-weight: 600; }
+  .status-failed { color: #b3261e; font-weight: 600; }
+  .muted { color: #777; font-size: 0.85rem; }
+  pre { background: #f6f6f6; padding: 0.8rem; border-radius: 6px; overflow-x: auto; font-size: 0.8rem; }
+  textarea { width: 100%; min-height: 14rem; font-family: ui-monospace, monospace; font-size: 0.8rem; }
+  button { padding: 0.4rem 0.9rem; border-radius: 6px; border: 1px solid #888; background: #fff; cursor: pointer; }
+  button:hover { background: #eee; }
+  .error { color: #b3261e; white-space: pre-wrap; }
+  .ok { color: #167c2e; }
+  .badge { background: #e5f0ff; border-radius: 4px; padding: 0.1rem 0.4rem; font-size: 0.75rem; }
+</style>
+</head>
+<body>
+
+<h1>doc-intel — extraction review</h1>
+
+<fieldset>
+  <legend>Upload a PDF</legend>
+  <input type="file" id="file-input" accept="application/pdf">
+  <select id="type-select"></select>
+  <button id="extract-button">Extract</button>
+  <span id="upload-status" class="muted"></span>
+</fieldset>
+
+<h2>Documents</h2>
+<button id="refresh-button">Refresh</button>
+<table>
+  <thead><tr><th>ID</th><th>Filename</th><th>Type</th><th>Uploaded</th><th>Status</th></tr></thead>
+  <tbody id="documents-body"></tbody>
+</table>
+
+<h2 id="detail-heading" hidden>Document detail</h2>
+<div id="detail-panel"></div>
+
+<script>
+"use strict";
+
+// ---- small helpers ---------------------------------------------------------
+
+// Build a DOM element with text content. Using textContent (never innerHTML
+// with data) means values from the server can't inject HTML into the page.
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined && text !== null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+async function fetchJson(url, options) {
+  const response = await fetch(url, options);
+  const body = await response.json();
+  if (!response.ok) {
+    // FastAPI errors carry their explanation in the "detail" field.
+    throw new Error(body.detail || ("HTTP " + response.status));
+  }
+  return body;
+}
+
+// ---- document types dropdown ----------------------------------------------
+
+async function loadDocumentTypes() {
+  const types = await fetchJson("/document-types");
+  const select = document.getElementById("type-select");
+  for (const typeName of types) {
+    const option = element("option", typeName);
+    option.value = typeName;
+    select.appendChild(option);
+  }
+}
+
+// ---- upload ----------------------------------------------------------------
+
+async function extractUploadedFile() {
+  const fileInput = document.getElementById("file-input");
+  const status = document.getElementById("upload-status");
+  if (fileInput.files.length === 0) {
+    status.textContent = "Choose a PDF first.";
+    return;
+  }
+  const documentType = document.getElementById("type-select").value;
+  const formData = new FormData();
+  formData.append("file", fileInput.files[0]);
+
+  status.textContent = "Extracting… (OCR + LLM can take ~30s)";
+  try {
+    const result = await fetchJson(
+      "/extract?document_type=" + encodeURIComponent(documentType),
+      { method: "POST", body: formData },
+    );
+    status.textContent = "Done: document " + result.document_id;
+    await refreshDocuments();
+    await showDocument(result.document_id);
+  } catch (error) {
+    status.textContent = "";
+    alert("Extraction failed: " + error.message);
+    // A failed LLM attempt still creates a document row - show it.
+    await refreshDocuments();
+  }
+}
+
+// ---- documents list --------------------------------------------------------
+
+async function refreshDocuments() {
+  const documents = await fetchJson("/documents");
+  const tableBody = document.getElementById("documents-body");
+  tableBody.replaceChildren();
+  for (const doc of documents) {
+    const row = element("tr", null, "clickable");
+    row.appendChild(element("td", doc.id));
+    row.appendChild(element("td", doc.filename));
+    row.appendChild(element("td", doc.document_type));
+    row.appendChild(element("td", new Date(doc.created_at).toLocaleString()));
+    row.appendChild(element("td", doc.latest_status || "—", "status-" + doc.latest_status));
+    row.addEventListener("click", () => showDocument(doc.id));
+    tableBody.appendChild(row);
+  }
+}
+
+// ---- document detail + correction ------------------------------------------
+
+async function showDocument(documentId) {
+  const doc = await fetchJson("/documents/" + documentId);
+  const panel = document.getElementById("detail-panel");
+  document.getElementById("detail-heading").hidden = false;
+  panel.replaceChildren();
+
+  panel.appendChild(element("p", doc.filename + " (" + doc.document_type + ", id " + doc.id + ")", "muted"));
+
+  // Raw text, collapsed by default.
+  const rawDetails = element("details");
+  rawDetails.appendChild(element("summary", "Raw extracted text"));
+  rawDetails.appendChild(element("pre", doc.raw_text));
+  panel.appendChild(rawDetails);
+
+  for (const extraction of doc.extractions) {
+    panel.appendChild(renderExtraction(extraction));
+  }
+}
+
+function renderExtraction(extraction) {
+  const box = element("fieldset");
+  const legend = element("legend", "Extraction " + extraction.id + " — ");
+  legend.appendChild(element("span", extraction.status, "status-" + extraction.status));
+  legend.appendChild(element("span", " " + extraction.model, "muted"));
+  if (extraction.corrected_data) {
+    legend.appendChild(element("span", " corrected", "badge"));
+  }
+  box.appendChild(legend);
+
+  if (extraction.status === "failed") {
+    box.appendChild(element("p", extraction.error, "error"));
+    return box;
+  }
+
+  // Editable JSON: start from the correction if one exists, else the
+  // model's answer. Saving validates against the schema server-side.
+  const startingData = extraction.corrected_data || extraction.data;
+  const editor = element("textarea", JSON.stringify(startingData, null, 2));
+  box.appendChild(editor);
+
+  const saveButton = element("button", "Save correction");
+  const saveStatus = element("span", "", "muted");
+  saveButton.addEventListener("click", async () => {
+    let corrected;
+    try {
+      corrected = JSON.parse(editor.value);
+    } catch (error) {
+      saveStatus.textContent = "Not valid JSON: " + error.message;
+      saveStatus.className = "error";
+      return;
+    }
+    try {
+      await fetchJson("/extractions/" + extraction.id + "/correction", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(corrected),
+      });
+      saveStatus.textContent = "Saved.";
+      saveStatus.className = "ok";
+    } catch (error) {
+      saveStatus.textContent = error.message;
+      saveStatus.className = "error";
+    }
+  });
+  box.appendChild(saveButton);
+  box.appendChild(saveStatus);
+  return box;
+}
+
+// ---- page start ------------------------------------------------------------
+
+document.getElementById("extract-button").addEventListener("click", extractUploadedFile);
+document.getElementById("refresh-button").addEventListener("click", refreshDocuments);
+loadDocumentTypes();
+refreshDocuments();
+</script>
+
+</body>
+</html>

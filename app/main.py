@@ -7,12 +7,17 @@ from dotenv import load_dotenv
 # so deployment platforms that inject env vars directly keep working.
 load_dotenv()
 
+from pathlib import Path
+
 import anthropic
+import jsonschema
 from fastapi import FastAPI, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from app import db, extraction, llm
-from app.models import UnknownDocumentTypeError, load_document_type
+from app.models import UnknownDocumentTypeError, list_document_types, load_document_type
+
+STATIC_DIR = Path(__file__).parent / "static"
 
 app = FastAPI(
     title="doc-intel",
@@ -34,6 +39,18 @@ def database_error_to_500(request: Request, exc: Exception) -> JSONResponse:
 def health() -> dict[str, str]:
     """Liveness probe."""
     return {"status": "ok"}
+
+
+@app.get("/")
+def review_ui() -> FileResponse:
+    """Serve the single-page review UI."""
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/document-types")
+def document_types() -> list[str]:
+    """List the document types this service can extract."""
+    return list_document_types()
 
 
 # A plain `def` (not `async def`) endpoint: FastAPI runs it in a worker
@@ -120,3 +137,27 @@ def get_document(document_id: int) -> dict:
     if document is None:
         raise HTTPException(status_code=404, detail=f"No document with id {document_id}.")
     return document
+
+
+@app.put("/extractions/{extraction_id}/correction")
+def save_correction(extraction_id: int, corrected_data: dict) -> dict:
+    """Store a human reviewer's corrected version of an extraction result.
+
+    The correction must pass the same schema validation as the model's own
+    output — a reviewer's typo is no better than the model's.
+    """
+    extraction_row = db.get_extraction(extraction_id)
+    if extraction_row is None:
+        raise HTTPException(status_code=404, detail=f"No extraction with id {extraction_id}.")
+
+    doc_type = load_document_type(extraction_row["document_type"])
+    try:
+        llm.validate_data(corrected_data, doc_type)
+    except jsonschema.ValidationError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Correction failed schema validation. {llm.describe_validation_error(error)}",
+        ) from error
+
+    db.set_correction(extraction_id, corrected_data)
+    return {"extraction_id": extraction_id, "corrected_data": corrected_data}
