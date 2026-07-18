@@ -78,9 +78,11 @@ def _find_tool_use(response: Message) -> ToolUseBlock:
     raise ExtractionFailedError("Model response contained no tool call.")
 
 
-def _validate(data: dict, doc_type: DocumentType) -> None:
+def validate_data(data: dict, doc_type: DocumentType) -> None:
     """Check extracted data against the document type's schema; raise if invalid.
 
+    Public because human corrections (PUT /extractions/{id}/correction) must
+    pass the exact same rules as the model's own output.
     Raises jsonschema.ValidationError describing the first problem found.
     """
     # format_checker makes "format": "date" actually verify YYYY-MM-DD;
@@ -92,7 +94,7 @@ def _validate(data: dict, doc_type: DocumentType) -> None:
     )
 
 
-def _describe_validation_error(error: jsonschema.ValidationError) -> str:
+def describe_validation_error(error: jsonschema.ValidationError) -> str:
     """Turn a validation error into a short, human-readable location + problem."""
     # absolute_path is the trail of keys/indexes to the bad value,
     # e.g. ["transactions", 2, "amount"].
@@ -111,7 +113,7 @@ def _validation_feedback(
     """Build the messages that report a validation failure back to the model."""
     error_report = (
         "The extracted data failed schema validation:\n"
-        f"{_describe_validation_error(error)}\n\n"
+        f"{describe_validation_error(error)}\n\n"
         f"Call {tool_use.name} again with corrected data."
     )
     # The API requires every tool_use block to be answered by a tool_result in
@@ -164,7 +166,7 @@ def extract_document(document_text: str, doc_type: DocumentType) -> dict:
 
         tool_use = _find_tool_use(response)
         try:
-            _validate(tool_use.input, doc_type)
+            validate_data(tool_use.input, doc_type)
             return tool_use.input
         except jsonschema.ValidationError as error:
             last_error = error
@@ -172,5 +174,5 @@ def extract_document(document_text: str, doc_type: DocumentType) -> dict:
 
     raise ExtractionFailedError(
         f"Model output failed validation after {MAX_ATTEMPTS} attempts: "
-        f"{_describe_validation_error(last_error)}"
+        f"{describe_validation_error(last_error)}"
     )

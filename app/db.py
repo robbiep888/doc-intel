@@ -175,7 +175,7 @@ def get_document(document_id: int) -> dict | None:
         WHERE id = %s
     """
     extractions_query = """
-        SELECT id, model, status, data, error, created_at
+        SELECT id, model, status, data, error, corrected_data, created_at
         FROM extractions
         WHERE document_id = %s
         ORDER BY id
@@ -188,3 +188,26 @@ def get_document(document_id: int) -> dict | None:
 
     document["extractions"] = extractions
     return document
+
+
+def get_extraction(extraction_id: int) -> dict | None:
+    """Return one extraction attempt with its document's type, or None if unknown."""
+    query = """
+        SELECT e.id, e.document_id, d.document_type
+        FROM extractions e
+        JOIN documents d ON d.id = e.document_id
+        WHERE e.id = %s
+    """
+    with _borrow_connection() as connection:
+        return connection.execute(query, (extraction_id,)).fetchone()
+
+
+def set_correction(extraction_id: int, corrected_data: dict) -> None:
+    """Store a human reviewer's corrected version of one extraction result."""
+    query = """
+        UPDATE extractions
+        SET corrected_data = %s
+        WHERE id = %s
+    """
+    with _borrow_connection() as connection:
+        connection.execute(query, (Jsonb(corrected_data), extraction_id))

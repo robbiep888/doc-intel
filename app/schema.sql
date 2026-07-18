@@ -21,8 +21,15 @@ CREATE TABLE IF NOT EXISTS extractions (
     status      TEXT NOT NULL CHECK (status IN ('succeeded', 'failed')),
     data        JSONB,
     error       TEXT,
+    -- A human reviewer's fix, stored beside the model's answer (never over
+    -- it) so the two can always be compared.
+    corrected_data JSONB,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Adds the column to databases created before it existed; a no-op on new
+-- databases, keeping this whole file safe to run on every startup.
+ALTER TABLE extractions ADD COLUMN IF NOT EXISTS corrected_data JSONB;
 
 -- The review endpoints always fetch extractions by document; without this
 -- index that lookup would scan the whole table.
