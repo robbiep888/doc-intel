@@ -1,20 +1,26 @@
 """Generate synthetic sample PDFs (invoices, bank statements) for testing.
 
 All data here is fictional. The generator is committed (not just its output)
-so the test set is reproducible and new layouts can be added for the
-milestone-4 evaluation without hand-crafting PDFs.
+so the test set is reproducible: a fixed random seed means every run
+produces byte-for-byte identical document data.
 
-The "scanned" bank statement is a real image-only PDF: we render a digital
-statement to pixels and wrap the picture back into a PDF, exactly what a
-office scanner produces. It exercises the OCR path with no text layer to
-fall back on.
+Alongside the PDFs it writes ground_truth.json — the known correct answer
+for every document, shaped exactly like the extraction schemas. The
+milestone-4 evaluation script compares the pipeline's output against it.
+
+"Scanned" documents are real image-only PDFs: we render a digital version
+to pixels and wrap the picture back into a PDF, exactly what an office
+scanner produces. They exercise the OCR path.
 
 Usage:
     python sample_docs/generate_samples.py
 """
 
+import json
+import random
 import tempfile
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path
 
 from pdf2image import convert_from_path
@@ -24,10 +30,20 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 
 OUTPUT_DIR = Path(__file__).parent
+GROUND_TRUTH_PATH = OUTPUT_DIR / "ground_truth.json"
 
 # Resolution for the fake "scan". 200 dpi is typical office-scanner quality:
 # clearly readable, but noticeably softer than digital text.
 SCAN_DPI = 200
+
+# Fixed seed: the "random" data is the same on every run, so the committed
+# PDFs, the ground truth, and any accuracy numbers are all reproducible.
+RANDOM_SEED = 42
+
+
+def money(amount: float) -> str:
+    """Format a number the way the extraction schemas demand: '1234.50'."""
+    return f"{amount:.2f}"
 
 
 @dataclass
@@ -52,8 +68,8 @@ class Invoice:
         """Sum of all line amounts before tax."""
         amount = 0.0
         for _description, quantity, unit_price in self.items:
-            amount += quantity * unit_price
-        return amount
+            amount += round(quantity * unit_price, 2)
+        return round(amount, 2)
 
     @property
     def tax(self) -> float:
@@ -64,6 +80,36 @@ class Invoice:
     def total(self) -> float:
         """Final amount due (subtotal + tax)."""
         return round(self.subtotal + self.tax, 2)
+
+    def ground_truth(self) -> dict:
+        """The correct extraction result for this invoice, in schema shape."""
+        line_items = []
+        for description, quantity, unit_price in self.items:
+            line_items.append(
+                {
+                    "description": description,
+                    "quantity": quantity,
+                    "unit_price": money(unit_price),
+                    "total": money(round(quantity * unit_price, 2)),
+                }
+            )
+        tax_value = None
+        if self.tax_rate > 0:
+            tax_value = money(self.tax)
+        return {
+            "invoice_number": self.number,
+            "invoice_date": self.invoice_date,
+            "due_date": self.due_date,
+            "vendor_name": self.vendor_name,
+            "vendor_address": self.vendor_address,
+            "customer_name": self.customer_name,
+            "customer_address": self.customer_address,
+            "line_items": line_items,
+            "subtotal": money(self.subtotal),
+            "tax": tax_value,
+            "total": money(self.total),
+            "currency": self.currency,
+        }
 
 
 @dataclass
@@ -93,8 +139,34 @@ class BankStatement:
             balance += amount
         return round(balance, 2)
 
+    def ground_truth(self) -> dict:
+        """The correct extraction result for this statement, in schema shape."""
+        transactions = []
+        for transaction_date, description, amount in self.transactions:
+            transactions.append(
+                {
+                    "date": transaction_date,
+                    "description": description,
+                    "amount": money(amount),
+                }
+            )
+        digits_only = "".join(char for char in self.account_number if char.isdigit())
+        return {
+            "account_holder": self.account_holder,
+            "account_number_last4": digits_only[-4:],
+            "statement_period_start": self.period_start,
+            "statement_period_end": self.period_end,
+            "opening_balance": money(self.opening_balance),
+            "closing_balance": money(self.closing_balance),
+            "transactions": transactions,
+        }
 
-INVOICES = [
+
+# ---------------------------------------------------------------------------
+# Hand-written samples (kept stable: tests reference their contents)
+# ---------------------------------------------------------------------------
+
+HANDWRITTEN_INVOICES = [
     Invoice(
         filename="invoice_acme.pdf",
         number="INV-2026-0042",
@@ -128,7 +200,7 @@ INVOICES = [
     ),
 ]
 
-BANK_STATEMENTS = [
+HANDWRITTEN_STATEMENTS = [
     BankStatement(
         filename="bank_statement_harbor.pdf",
         bank_name="Harbor Trust Bank",
@@ -147,9 +219,8 @@ BANK_STATEMENTS = [
     ),
 ]
 
-# This one is rendered to pixels and re-wrapped as an image-only PDF, so it
-# has no text layer and must go through OCR.
-SCANNED_STATEMENT = BankStatement(
+# Rendered to pixels and re-wrapped as an image-only PDF (no text layer).
+HANDWRITTEN_SCANNED_STATEMENT = BankStatement(
     filename="bank_statement_coastal_scanned.pdf",
     bank_name="Coastal Federal Credit Union",
     account_holder="Marcus Bell",
@@ -164,6 +235,137 @@ SCANNED_STATEMENT = BankStatement(
         ("2026-05-28", "ATM withdrawal - Branch 12", -200.00),
     ],
 )
+
+# ---------------------------------------------------------------------------
+# Generated samples: ingredients the seeded generator combines
+# ---------------------------------------------------------------------------
+
+VENDORS = [
+    ("Pinewood Office Supply", "77 Timber Road, Eugene, OR 97401"),
+    ("Cascade IT Services", "12 Summit Way, Boise, ID 83702"),
+    ("Bluefin Analytics LLC", "301 Bayview Drive, San Diego, CA 92101"),
+    ("Redbrick Maintenance Co", "5 Foundry Street, Pittsburgh, PA 15201"),
+    ("Sunrise Catering Group", "88 Meadow Lane, Madison, WI 53703"),
+    ("Ironclad Security Inc.", "450 Fortress Blvd, Reno, NV 89501"),
+]
+
+CUSTOMERS = [
+    ("Willow & Sons Ltd.", "23 Orchard Row, Burlington, VT 05401"),
+    ("Quartz Media Partners", "910 Granite Ave, Tucson, AZ 85701"),
+    ("Harborline Logistics", "6 Dockside Court, Mobile, AL 36601"),
+    ("Fernbrook Dental", "14 Clearwater Path, Duluth, MN 55801"),
+    ("Copperleaf Brewing Co", "72 Kettle Street, Asheville, NC 28801"),
+]
+
+ITEM_DESCRIPTIONS = [
+    "Standing desk, oak finish",
+    "Monthly network monitoring",
+    "Data pipeline audit",
+    "HVAC filter replacement",
+    "Lunch catering (25 people)",
+    "Night patrol service",
+    "Ergonomic chair",
+    "Firewall license renewal",
+    "Quarterly report design",
+    "Window cleaning, 3 floors",
+]
+
+BANKS = [
+    "Summit Ridge Bank",
+    "Old Mill Savings",
+    "Lakeland National Bank",
+    "Prairie State Credit Union",
+]
+
+ACCOUNT_HOLDERS = [
+    "Priya Raman",
+    "Jordan Ellis",
+    "Sofia Camacho",
+    "Theo Lindgren",
+    "Amara Osei",
+]
+
+TRANSACTIONS_IN = [
+    "Direct deposit - payroll",
+    "Customer refund",
+    "Transfer from savings",
+]
+
+TRANSACTIONS_OUT = [
+    "Utility payment - City Power",
+    "Card purchase - Fresh Market",
+    "Insurance premium",
+    "Subscription - CloudDocs",
+    "ATM withdrawal",
+    "Loan payment",
+]
+
+
+def make_generated_invoice(rng: random.Random, sequence_number: int, filename: str) -> Invoice:
+    """Build one deterministic pseudo-random invoice."""
+    vendor_name, vendor_address = rng.choice(VENDORS)
+    customer_name, customer_address = rng.choice(CUSTOMERS)
+
+    items = []
+    for _ in range(rng.randint(2, 4)):
+        description = rng.choice(ITEM_DESCRIPTIONS)
+        quantity = rng.choice([1, 1, 2, 3, 2.5])
+        unit_price = round(rng.uniform(20, 900), 2)
+        items.append((description, quantity, unit_price))
+
+    issued = date(2026, rng.randint(1, 6), rng.randint(1, 28))
+    due = issued + timedelta(days=30)
+
+    return Invoice(
+        filename=filename,
+        number=f"INV-2026-{1000 + sequence_number}",
+        invoice_date=issued.isoformat(),
+        due_date=due.isoformat(),
+        vendor_name=vendor_name,
+        vendor_address=vendor_address,
+        customer_name=customer_name,
+        customer_address=customer_address,
+        items=items,
+        tax_rate=rng.choice([0.0, 0.06, 0.0875]),
+    )
+
+
+def make_generated_statement(rng: random.Random, filename: str) -> BankStatement:
+    """Build one deterministic pseudo-random bank statement."""
+    month = rng.randint(1, 6)
+    period_start = date(2026, month, 1)
+    period_end = date(2026, month, 28)
+
+    transactions = []
+    day = 1
+    for _ in range(rng.randint(3, 6)):
+        day += rng.randint(1, 5)
+        transaction_date = date(2026, month, min(day, 28)).isoformat()
+        if rng.random() < 0.35:
+            description = rng.choice(TRANSACTIONS_IN)
+            amount = round(rng.uniform(100, 3000), 2)
+        else:
+            description = rng.choice(TRANSACTIONS_OUT)
+            amount = -round(rng.uniform(10, 800), 2)
+        transactions.append((transaction_date, description, amount))
+
+    account_number = "-".join(str(rng.randint(1000, 9999)) for _ in range(4))
+
+    return BankStatement(
+        filename=filename,
+        bank_name=rng.choice(BANKS),
+        account_holder=rng.choice(ACCOUNT_HOLDERS),
+        account_number=account_number,
+        period_start=period_start.isoformat(),
+        period_end=period_end.isoformat(),
+        opening_balance=round(rng.uniform(200, 6000), 2),
+        transactions=transactions,
+    )
+
+
+# ---------------------------------------------------------------------------
+# PDF rendering
+# ---------------------------------------------------------------------------
 
 
 class LineWriter:
@@ -223,7 +425,7 @@ def build_invoice_pdf(invoice: Invoice, path: Path) -> None:
     header = f"{'Description':<48}{'Qty':>6}{'Unit price':>14}{'Amount':>12}"
     writer.write(header, font="Courier-Bold")
     for description, quantity, unit_price in invoice.items:
-        amount = quantity * unit_price
+        amount = round(quantity * unit_price, 2)
         row = f"{description:<48}{quantity:>6g}{unit_price:>14,.2f}{amount:>12,.2f}"
         writer.write(row, font="Courier")
     writer.skip(10)
@@ -255,8 +457,8 @@ def build_bank_statement_pdf(statement: BankStatement, path: Path) -> None:
 
     header = f"{'Date':<14}{'Description':<48}{'Amount':>12}"
     writer.write(header, font="Courier-Bold")
-    for date, description, amount in statement.transactions:
-        row = f"{date:<14}{description:<48}{amount:>12,.2f}"
+    for transaction_date, description, amount in statement.transactions:
+        row = f"{transaction_date:<14}{description:<48}{amount:>12,.2f}"
         writer.write(row, font="Courier")
     writer.skip(10)
 
@@ -278,26 +480,85 @@ def make_scanned_copy(source_pdf: Path, output_pdf: Path) -> None:
     canvas.save()
 
 
+# ---------------------------------------------------------------------------
+# Main: build the whole sample set + ground truth
+# ---------------------------------------------------------------------------
+
+# How many extra documents the seeded generator adds to the handwritten ones.
+GENERATED_DIGITAL_INVOICES = 8
+GENERATED_SCANNED_INVOICES = 3
+GENERATED_DIGITAL_STATEMENTS = 5
+GENERATED_SCANNED_STATEMENTS = 2
+
+
 def main() -> None:
-    """Write every sample document into this script's directory."""
-    for invoice in INVOICES:
-        path = OUTPUT_DIR / invoice.filename
-        build_invoice_pdf(invoice, path)
-        print(f"Wrote {path}")
+    """Write every sample document and ground_truth.json into this directory."""
+    rng = random.Random(RANDOM_SEED)
 
-    for statement in BANK_STATEMENTS:
-        path = OUTPUT_DIR / statement.filename
-        build_bank_statement_pdf(statement, path)
-        print(f"Wrote {path}")
+    digital_invoices = list(HANDWRITTEN_INVOICES)
+    for number in range(GENERATED_DIGITAL_INVOICES):
+        filename = f"invoice_gen_{number + 1:02d}.pdf"
+        digital_invoices.append(make_generated_invoice(rng, number + 1, filename))
 
-    # The scanned sample: build the digital version in a throwaway directory
-    # (we only commit the scanned result), then photograph it.
+    scanned_invoices = []
+    for number in range(GENERATED_SCANNED_INVOICES):
+        filename = f"invoice_gen_scanned_{number + 1:02d}.pdf"
+        sequence = 100 + number + 1
+        scanned_invoices.append(make_generated_invoice(rng, sequence, filename))
+
+    digital_statements = list(HANDWRITTEN_STATEMENTS)
+    for number in range(GENERATED_DIGITAL_STATEMENTS):
+        filename = f"bank_statement_gen_{number + 1:02d}.pdf"
+        digital_statements.append(make_generated_statement(rng, filename))
+
+    scanned_statements = [HANDWRITTEN_SCANNED_STATEMENT]
+    for number in range(GENERATED_SCANNED_STATEMENTS):
+        filename = f"bank_statement_gen_scanned_{number + 1:02d}.pdf"
+        scanned_statements.append(make_generated_statement(rng, filename))
+
+    ground_truth: dict[str, dict] = {}
+
+    for invoice in digital_invoices:
+        build_invoice_pdf(invoice, OUTPUT_DIR / invoice.filename)
+        ground_truth[invoice.filename] = {
+            "document_type": "invoice",
+            "data": invoice.ground_truth(),
+        }
+        print(f"Wrote {invoice.filename}")
+
+    for statement in digital_statements:
+        build_bank_statement_pdf(statement, OUTPUT_DIR / statement.filename)
+        ground_truth[statement.filename] = {
+            "document_type": "bank_statement",
+            "data": statement.ground_truth(),
+        }
+        print(f"Wrote {statement.filename}")
+
+    # Scanned documents: build the digital version in a throwaway directory
+    # (only the scanned result is committed), then photograph it.
     with tempfile.TemporaryDirectory() as temp_dir:
-        digital_path = Path(temp_dir) / "digital.pdf"
-        build_bank_statement_pdf(SCANNED_STATEMENT, digital_path)
-        scanned_path = OUTPUT_DIR / SCANNED_STATEMENT.filename
-        make_scanned_copy(digital_path, scanned_path)
-        print(f"Wrote {scanned_path} (image-only, no text layer)")
+        for invoice in scanned_invoices:
+            digital_path = Path(temp_dir) / "digital.pdf"
+            build_invoice_pdf(invoice, digital_path)
+            make_scanned_copy(digital_path, OUTPUT_DIR / invoice.filename)
+            ground_truth[invoice.filename] = {
+                "document_type": "invoice",
+                "data": invoice.ground_truth(),
+            }
+            print(f"Wrote {invoice.filename} (image-only, no text layer)")
+
+        for statement in scanned_statements:
+            digital_path = Path(temp_dir) / "digital.pdf"
+            build_bank_statement_pdf(statement, digital_path)
+            make_scanned_copy(digital_path, OUTPUT_DIR / statement.filename)
+            ground_truth[statement.filename] = {
+                "document_type": "bank_statement",
+                "data": statement.ground_truth(),
+            }
+            print(f"Wrote {statement.filename} (image-only, no text layer)")
+
+    GROUND_TRUTH_PATH.write_text(json.dumps(ground_truth, indent=2) + "\n")
+    print(f"Wrote {GROUND_TRUTH_PATH.name} ({len(ground_truth)} documents)")
 
 
 if __name__ == "__main__":

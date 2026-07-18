@@ -1,0 +1,776 @@
+{
+  "invoice_acme.pdf": {
+    "document_type": "invoice",
+    "data": {
+      "invoice_number": "INV-2026-0042",
+      "invoice_date": "2026-06-30",
+      "due_date": "2026-07-30",
+      "vendor_name": "Acme Web Services LLC",
+      "vendor_address": "500 Fictional Ave, Springfield, IL 62701",
+      "customer_name": "Northwind Traders Inc.",
+      "customer_address": "1 Harbor Blvd, Portland, OR 97201",
+      "line_items": [
+        {
+          "description": "Cloud hosting - June 2026",
+          "quantity": 1,
+          "unit_price": "149.00",
+          "total": "149.00"
+        },
+        {
+          "description": "Managed database (Postgres), 2 instances",
+          "quantity": 2,
+          "unit_price": "85.00",
+          "total": "170.00"
+        },
+        {
+          "description": "Support hours",
+          "quantity": 3.5,
+          "unit_price": "120.00",
+          "total": "420.00"
+        }
+      ],
+      "subtotal": "739.00",
+      "tax": "64.66",
+      "total": "803.66",
+      "currency": "USD"
+    }
+  },
+  "invoice_globex.pdf": {
+    "document_type": "invoice",
+    "data": {
+      "invoice_number": "GBX-7719",
+      "invoice_date": "2026-05-14",
+      "due_date": "2026-06-13",
+      "vendor_name": "Globex Consulting Group",
+      "vendor_address": "42 Imaginary Street, Austin, TX 78701",
+      "customer_name": "Initech Solutions",
+      "customer_address": "9 Nowhere Lane, Denver, CO 80202",
+      "line_items": [
+        {
+          "description": "On-site workshop (2 days)",
+          "quantity": 1,
+          "unit_price": "3200.00",
+          "total": "3200.00"
+        },
+        {
+          "description": "Travel expenses",
+          "quantity": 1,
+          "unit_price": "418.75",
+          "total": "418.75"
+        }
+      ],
+      "subtotal": "3618.75",
+      "tax": null,
+      "total": "3618.75",
+      "currency": "USD"
+    }
+  },
+  "invoice_gen_01.pdf": {
+    "document_type": "invoice",
+    "data": {
+      "invoice_number": "INV-2026-1001",
+      "invoice_date": "2026-04-02",
+      "due_date": "2026-05-02",
+      "vendor_name": "Ironclad Security Inc.",
+      "vendor_address": "450 Fortress Blvd, Reno, NV 89501",
+      "customer_name": "Willow & Sons Ltd.",
+      "customer_address": "23 Orchard Row, Burlington, VT 05401",
+      "line_items": [
+        {
+          "description": "Lunch catering (25 people)",
+          "quantity": 1,
+          "unit_price": "216.43",
+          "total": "216.43"
+        },
+        {
+          "description": "Monthly network monitoring",
+          "quantity": 2.5,
+          "unit_price": "96.51",
+          "total": "241.28"
+        }
+      ],
+      "subtotal": "457.71",
+      "tax": null,
+      "total": "457.71",
+      "currency": "USD"
+    }
+  },
+  "invoice_gen_02.pdf": {
+    "document_type": "invoice",
+    "data": {
+      "invoice_number": "INV-2026-1002",
+      "invoice_date": "2026-04-19",
+      "due_date": "2026-05-19",
+      "vendor_name": "Pinewood Office Supply",
+      "vendor_address": "77 Timber Road, Eugene, OR 97401",
+      "customer_name": "Quartz Media Partners",
+      "customer_address": "910 Granite Ave, Tucson, AZ 85701",
+      "line_items": [
+        {
+          "description": "Quarterly report design",
+          "quantity": 2.5,
+          "unit_price": "43.35",
+          "total": "108.38"
+        },
+        {
+          "description": "HVAC filter replacement",
+          "quantity": 2.5,
+          "unit_price": "389.18",
+          "total": "972.95"
+        }
+      ],
+      "subtotal": "1081.33",
+      "tax": "64.88",
+      "total": "1146.21",
+      "currency": "USD"
+    }
+  },
+  "invoice_gen_03.pdf": {
+    "document_type": "invoice",
+    "data": {
+      "invoice_number": "INV-2026-1003",
+      "invoice_date": "2026-01-24",
+      "due_date": "2026-02-23",
+      "vendor_name": "Pinewood Office Supply",
+      "vendor_address": "77 Timber Road, Eugene, OR 97401",
+      "customer_name": "Quartz Media Partners",
+      "customer_address": "910 Granite Ave, Tucson, AZ 85701",
+      "line_items": [
+        {
+          "description": "Ergonomic chair",
+          "quantity": 2,
+          "unit_price": "264.53",
+          "total": "529.06"
+        },
+        {
+          "description": "HVAC filter replacement",
+          "quantity": 2,
+          "unit_price": "109.95",
+          "total": "219.90"
+        },
+        {
+          "description": "Ergonomic chair",
+          "quantity": 1,
+          "unit_price": "335.90",
+          "total": "335.90"
+        },
+        {
+          "description": "Night patrol service",
+          "quantity": 2.5,
+          "unit_price": "252.78",
+          "total": "631.95"
+        }
+      ],
+      "subtotal": "1716.81",
+      "tax": "103.01",
+      "total": "1819.82",
+      "currency": "USD"
+    }
+  },
+  "invoice_gen_04.pdf": {
+    "document_type": "invoice",
+    "data": {
+      "invoice_number": "INV-2026-1004",
+      "invoice_date": "2026-03-03",
+      "due_date": "2026-04-02",
+      "vendor_name": "Sunrise Catering Group",
+      "vendor_address": "88 Meadow Lane, Madison, WI 53703",
+      "customer_name": "Willow & Sons Ltd.",
+      "customer_address": "23 Orchard Row, Burlington, VT 05401",
+      "line_items": [
+        {
+          "description": "Monthly network monitoring",
+          "quantity": 2.5,
+          "unit_price": "278.00",
+          "total": "695.00"
+        },
+        {
+          "description": "Window cleaning, 3 floors",
+          "quantity": 2,
+          "unit_price": "528.07",
+          "total": "1056.14"
+        },
+        {
+          "description": "Monthly network monitoring",
+          "quantity": 1,
+          "unit_price": "601.91",
+          "total": "601.91"
+        }
+      ],
+      "subtotal": "2353.05",
+      "tax": null,
+      "total": "2353.05",
+      "currency": "USD"
+    }
+  },
+  "invoice_gen_05.pdf": {
+    "document_type": "invoice",
+    "data": {
+      "invoice_number": "INV-2026-1005",
+      "invoice_date": "2026-05-24",
+      "due_date": "2026-06-23",
+      "vendor_name": "Pinewood Office Supply",
+      "vendor_address": "77 Timber Road, Eugene, OR 97401",
+      "customer_name": "Fernbrook Dental",
+      "customer_address": "14 Clearwater Path, Duluth, MN 55801",
+      "line_items": [
+        {
+          "description": "Firewall license renewal",
+          "quantity": 2,
+          "unit_price": "163.14",
+          "total": "326.28"
+        },
+        {
+          "description": "Night patrol service",
+          "quantity": 1,
+          "unit_price": "609.75",
+          "total": "609.75"
+        },
+        {
+          "description": "Monthly network monitoring",
+          "quantity": 2.5,
+          "unit_price": "578.78",
+          "total": "1446.95"
+        }
+      ],
+      "subtotal": "2382.98",
+      "tax": null,
+      "total": "2382.98",
+      "currency": "USD"
+    }
+  },
+  "invoice_gen_06.pdf": {
+    "document_type": "invoice",
+    "data": {
+      "invoice_number": "INV-2026-1006",
+      "invoice_date": "2026-01-07",
+      "due_date": "2026-02-06",
+      "vendor_name": "Cascade IT Services",
+      "vendor_address": "12 Summit Way, Boise, ID 83702",
+      "customer_name": "Fernbrook Dental",
+      "customer_address": "14 Clearwater Path, Duluth, MN 55801",
+      "line_items": [
+        {
+          "description": "Lunch catering (25 people)",
+          "quantity": 2.5,
+          "unit_price": "213.26",
+          "total": "533.15"
+        },
+        {
+          "description": "Night patrol service",
+          "quantity": 1,
+          "unit_price": "221.56",
+          "total": "221.56"
+        },
+        {
+          "description": "Standing desk, oak finish",
+          "quantity": 2,
+          "unit_price": "373.03",
+          "total": "746.06"
+        }
+      ],
+      "subtotal": "1500.77",
+      "tax": "131.32",
+      "total": "1632.09",
+      "currency": "USD"
+    }
+  },
+  "invoice_gen_07.pdf": {
+    "document_type": "invoice",
+    "data": {
+      "invoice_number": "INV-2026-1007",
+      "invoice_date": "2026-02-24",
+      "due_date": "2026-03-26",
+      "vendor_name": "Ironclad Security Inc.",
+      "vendor_address": "450 Fortress Blvd, Reno, NV 89501",
+      "customer_name": "Harborline Logistics",
+      "customer_address": "6 Dockside Court, Mobile, AL 36601",
+      "line_items": [
+        {
+          "description": "Firewall license renewal",
+          "quantity": 3,
+          "unit_price": "798.52",
+          "total": "2395.56"
+        },
+        {
+          "description": "Firewall license renewal",
+          "quantity": 1,
+          "unit_price": "253.09",
+          "total": "253.09"
+        }
+      ],
+      "subtotal": "2648.65",
+      "tax": "231.76",
+      "total": "2880.41",
+      "currency": "USD"
+    }
+  },
+  "invoice_gen_08.pdf": {
+    "document_type": "invoice",
+    "data": {
+      "invoice_number": "INV-2026-1008",
+      "invoice_date": "2026-02-26",
+      "due_date": "2026-03-28",
+      "vendor_name": "Sunrise Catering Group",
+      "vendor_address": "88 Meadow Lane, Madison, WI 53703",
+      "customer_name": "Harborline Logistics",
+      "customer_address": "6 Dockside Court, Mobile, AL 36601",
+      "line_items": [
+        {
+          "description": "Window cleaning, 3 floors",
+          "quantity": 3,
+          "unit_price": "810.08",
+          "total": "2430.24"
+        },
+        {
+          "description": "Ergonomic chair",
+          "quantity": 2,
+          "unit_price": "213.00",
+          "total": "426.00"
+        },
+        {
+          "description": "Data pipeline audit",
+          "quantity": 2.5,
+          "unit_price": "454.29",
+          "total": "1135.73"
+        },
+        {
+          "description": "Standing desk, oak finish",
+          "quantity": 1,
+          "unit_price": "154.50",
+          "total": "154.50"
+        }
+      ],
+      "subtotal": "4146.47",
+      "tax": "362.82",
+      "total": "4509.29",
+      "currency": "USD"
+    }
+  },
+  "bank_statement_harbor.pdf": {
+    "document_type": "bank_statement",
+    "data": {
+      "account_holder": "Dana Whitfield",
+      "account_number_last4": "8842",
+      "statement_period_start": "2026-06-01",
+      "statement_period_end": "2026-06-30",
+      "opening_balance": "2450.00",
+      "closing_balance": "3463.11",
+      "transactions": [
+        {
+          "date": "2026-06-02",
+          "description": "Direct deposit - Lakeshore Design Co payroll",
+          "amount": "3120.55"
+        },
+        {
+          "date": "2026-06-05",
+          "description": "Rent payment - Maple Street Properties",
+          "amount": "-1650.00"
+        },
+        {
+          "date": "2026-06-09",
+          "description": "Grocery Mart #204",
+          "amount": "-87.43"
+        },
+        {
+          "date": "2026-06-16",
+          "description": "Transfer to savings",
+          "amount": "-500.00"
+        },
+        {
+          "date": "2026-06-24",
+          "description": "Refund - Northgate Electronics",
+          "amount": "129.99"
+        }
+      ]
+    }
+  },
+  "bank_statement_gen_01.pdf": {
+    "document_type": "bank_statement",
+    "data": {
+      "account_holder": "Sofia Camacho",
+      "account_number_last4": "9835",
+      "statement_period_start": "2026-02-01",
+      "statement_period_end": "2026-02-28",
+      "opening_balance": "2514.16",
+      "closing_balance": "1681.03",
+      "transactions": [
+        {
+          "date": "2026-02-03",
+          "description": "Utility payment - City Power",
+          "amount": "-77.67"
+        },
+        {
+          "date": "2026-02-07",
+          "description": "ATM withdrawal",
+          "amount": "-615.01"
+        },
+        {
+          "date": "2026-02-09",
+          "description": "ATM withdrawal",
+          "amount": "-140.45"
+        }
+      ]
+    }
+  },
+  "bank_statement_gen_02.pdf": {
+    "document_type": "bank_statement",
+    "data": {
+      "account_holder": "Theo Lindgren",
+      "account_number_last4": "8744",
+      "statement_period_start": "2026-06-01",
+      "statement_period_end": "2026-06-28",
+      "opening_balance": "4883.48",
+      "closing_balance": "8572.36",
+      "transactions": [
+        {
+          "date": "2026-06-05",
+          "description": "Subscription - CloudDocs",
+          "amount": "-105.59"
+        },
+        {
+          "date": "2026-06-07",
+          "description": "Direct deposit - payroll",
+          "amount": "1806.10"
+        },
+        {
+          "date": "2026-06-09",
+          "description": "Utility payment - City Power",
+          "amount": "-66.08"
+        },
+        {
+          "date": "2026-06-10",
+          "description": "Direct deposit - payroll",
+          "amount": "2592.94"
+        },
+        {
+          "date": "2026-06-11",
+          "description": "Insurance premium",
+          "amount": "-538.49"
+        }
+      ]
+    }
+  },
+  "bank_statement_gen_03.pdf": {
+    "document_type": "bank_statement",
+    "data": {
+      "account_holder": "Jordan Ellis",
+      "account_number_last4": "4116",
+      "statement_period_start": "2026-02-01",
+      "statement_period_end": "2026-02-28",
+      "opening_balance": "2646.91",
+      "closing_balance": "2844.30",
+      "transactions": [
+        {
+          "date": "2026-02-02",
+          "description": "Insurance premium",
+          "amount": "-344.63"
+        },
+        {
+          "date": "2026-02-06",
+          "description": "Utility payment - City Power",
+          "amount": "-541.96"
+        },
+        {
+          "date": "2026-02-07",
+          "description": "Transfer from savings",
+          "amount": "1083.98"
+        }
+      ]
+    }
+  },
+  "bank_statement_gen_04.pdf": {
+    "document_type": "bank_statement",
+    "data": {
+      "account_holder": "Priya Raman",
+      "account_number_last4": "5861",
+      "statement_period_start": "2026-03-01",
+      "statement_period_end": "2026-03-28",
+      "opening_balance": "3559.25",
+      "closing_balance": "7989.49",
+      "transactions": [
+        {
+          "date": "2026-03-03",
+          "description": "Utility payment - City Power",
+          "amount": "-360.07"
+        },
+        {
+          "date": "2026-03-08",
+          "description": "Transfer from savings",
+          "amount": "2997.92"
+        },
+        {
+          "date": "2026-03-09",
+          "description": "Card purchase - Fresh Market",
+          "amount": "-141.39"
+        },
+        {
+          "date": "2026-03-13",
+          "description": "Subscription - CloudDocs",
+          "amount": "-722.93"
+        },
+        {
+          "date": "2026-03-15",
+          "description": "Subscription - CloudDocs",
+          "amount": "-219.51"
+        },
+        {
+          "date": "2026-03-19",
+          "description": "Transfer from savings",
+          "amount": "2876.22"
+        }
+      ]
+    }
+  },
+  "bank_statement_gen_05.pdf": {
+    "document_type": "bank_statement",
+    "data": {
+      "account_holder": "Amara Osei",
+      "account_number_last4": "5033",
+      "statement_period_start": "2026-05-01",
+      "statement_period_end": "2026-05-28",
+      "opening_balance": "675.50",
+      "closing_balance": "4548.63",
+      "transactions": [
+        {
+          "date": "2026-05-04",
+          "description": "Transfer from savings",
+          "amount": "1482.69"
+        },
+        {
+          "date": "2026-05-09",
+          "description": "Transfer from savings",
+          "amount": "332.32"
+        },
+        {
+          "date": "2026-05-11",
+          "description": "Direct deposit - payroll",
+          "amount": "2058.12"
+        }
+      ]
+    }
+  },
+  "invoice_gen_scanned_01.pdf": {
+    "document_type": "invoice",
+    "data": {
+      "invoice_number": "INV-2026-1101",
+      "invoice_date": "2026-05-28",
+      "due_date": "2026-06-27",
+      "vendor_name": "Redbrick Maintenance Co",
+      "vendor_address": "5 Foundry Street, Pittsburgh, PA 15201",
+      "customer_name": "Copperleaf Brewing Co",
+      "customer_address": "72 Kettle Street, Asheville, NC 28801",
+      "line_items": [
+        {
+          "description": "Ergonomic chair",
+          "quantity": 3,
+          "unit_price": "544.38",
+          "total": "1633.14"
+        },
+        {
+          "description": "Firewall license renewal",
+          "quantity": 2.5,
+          "unit_price": "241.24",
+          "total": "603.10"
+        }
+      ],
+      "subtotal": "2236.24",
+      "tax": null,
+      "total": "2236.24",
+      "currency": "USD"
+    }
+  },
+  "invoice_gen_scanned_02.pdf": {
+    "document_type": "invoice",
+    "data": {
+      "invoice_number": "INV-2026-1102",
+      "invoice_date": "2026-05-04",
+      "due_date": "2026-06-03",
+      "vendor_name": "Ironclad Security Inc.",
+      "vendor_address": "450 Fortress Blvd, Reno, NV 89501",
+      "customer_name": "Willow & Sons Ltd.",
+      "customer_address": "23 Orchard Row, Burlington, VT 05401",
+      "line_items": [
+        {
+          "description": "Quarterly report design",
+          "quantity": 2,
+          "unit_price": "696.37",
+          "total": "1392.74"
+        },
+        {
+          "description": "Night patrol service",
+          "quantity": 1,
+          "unit_price": "278.28",
+          "total": "278.28"
+        },
+        {
+          "description": "Data pipeline audit",
+          "quantity": 3,
+          "unit_price": "22.86",
+          "total": "68.58"
+        },
+        {
+          "description": "Lunch catering (25 people)",
+          "quantity": 2.5,
+          "unit_price": "690.53",
+          "total": "1726.32"
+        }
+      ],
+      "subtotal": "3465.92",
+      "tax": "303.27",
+      "total": "3769.19",
+      "currency": "USD"
+    }
+  },
+  "invoice_gen_scanned_03.pdf": {
+    "document_type": "invoice",
+    "data": {
+      "invoice_number": "INV-2026-1103",
+      "invoice_date": "2026-03-27",
+      "due_date": "2026-04-26",
+      "vendor_name": "Bluefin Analytics LLC",
+      "vendor_address": "301 Bayview Drive, San Diego, CA 92101",
+      "customer_name": "Copperleaf Brewing Co",
+      "customer_address": "72 Kettle Street, Asheville, NC 28801",
+      "line_items": [
+        {
+          "description": "HVAC filter replacement",
+          "quantity": 1,
+          "unit_price": "349.04",
+          "total": "349.04"
+        },
+        {
+          "description": "Data pipeline audit",
+          "quantity": 2.5,
+          "unit_price": "859.08",
+          "total": "2147.70"
+        },
+        {
+          "description": "Quarterly report design",
+          "quantity": 1,
+          "unit_price": "547.07",
+          "total": "547.07"
+        },
+        {
+          "description": "Firewall license renewal",
+          "quantity": 1,
+          "unit_price": "118.44",
+          "total": "118.44"
+        }
+      ],
+      "subtotal": "3162.25",
+      "tax": "189.73",
+      "total": "3351.98",
+      "currency": "USD"
+    }
+  },
+  "bank_statement_coastal_scanned.pdf": {
+    "document_type": "bank_statement",
+    "data": {
+      "account_holder": "Marcus Bell",
+      "account_number_last4": "1055",
+      "statement_period_start": "2026-05-01",
+      "statement_period_end": "2026-05-31",
+      "opening_balance": "812.20",
+      "closing_balance": "2363.35",
+      "transactions": [
+        {
+          "date": "2026-05-03",
+          "description": "Direct deposit - Bayside Marina LLC",
+          "amount": "2204.75"
+        },
+        {
+          "date": "2026-05-07",
+          "description": "Auto loan payment - Coastal Federal",
+          "amount": "-389.10"
+        },
+        {
+          "date": "2026-05-15",
+          "description": "Pier 9 Seafood Market",
+          "amount": "-64.50"
+        },
+        {
+          "date": "2026-05-28",
+          "description": "ATM withdrawal - Branch 12",
+          "amount": "-200.00"
+        }
+      ]
+    }
+  },
+  "bank_statement_gen_scanned_01.pdf": {
+    "document_type": "bank_statement",
+    "data": {
+      "account_holder": "Theo Lindgren",
+      "account_number_last4": "5669",
+      "statement_period_start": "2026-06-01",
+      "statement_period_end": "2026-06-28",
+      "opening_balance": "5035.72",
+      "closing_balance": "4838.76",
+      "transactions": [
+        {
+          "date": "2026-06-04",
+          "description": "Transfer from savings",
+          "amount": "1011.13"
+        },
+        {
+          "date": "2026-06-07",
+          "description": "Loan payment",
+          "amount": "-519.95"
+        },
+        {
+          "date": "2026-06-11",
+          "description": "Direct deposit - payroll",
+          "amount": "127.01"
+        },
+        {
+          "date": "2026-06-16",
+          "description": "Utility payment - City Power",
+          "amount": "-67.88"
+        },
+        {
+          "date": "2026-06-18",
+          "description": "Card purchase - Fresh Market",
+          "amount": "-747.27"
+        }
+      ]
+    }
+  },
+  "bank_statement_gen_scanned_02.pdf": {
+    "document_type": "bank_statement",
+    "data": {
+      "account_holder": "Theo Lindgren",
+      "account_number_last4": "1832",
+      "statement_period_start": "2026-06-01",
+      "statement_period_end": "2026-06-28",
+      "opening_balance": "5010.22",
+      "closing_balance": "10520.05",
+      "transactions": [
+        {
+          "date": "2026-06-06",
+          "description": "Loan payment",
+          "amount": "-427.86"
+        },
+        {
+          "date": "2026-06-11",
+          "description": "Transfer from savings",
+          "amount": "400.40"
+        },
+        {
+          "date": "2026-06-13",
+          "description": "Direct deposit - payroll",
+          "amount": "2253.01"
+        },
+        {
+          "date": "2026-06-15",
+          "description": "Transfer from savings",
+          "amount": "710.83"
+        },
+        {
+          "date": "2026-06-18",
+          "description": "Transfer from savings",
+          "amount": "2573.45"
+        }
+      ]
+    }
+  }
+}
