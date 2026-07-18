@@ -118,3 +118,69 @@ def test_rejects_unparseable_pdf() -> None:
 
 def test_health() -> None:
     assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_review_ui_is_served_at_root() -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "doc-intel" in response.text
+
+
+def test_document_types_endpoint_lists_schemas() -> None:
+    types = client.get("/document-types").json()
+    assert "invoice" in types
+    assert "bank_statement" in types
+
+
+def _make_extraction_row() -> int:
+    """Insert a document + succeeded extraction directly; return the extraction id."""
+    from app import db
+
+    document_id = db.insert_document("test.pdf", "invoice", "raw text")
+    return db.insert_extraction(document_id, "claude-opus-4-8", "succeeded", FAKE_RESULT, None)
+
+
+# A complete, schema-valid invoice payload for correction tests.
+VALID_CORRECTION = {
+    "invoice_number": "INV-1-FIXED",
+    "invoice_date": "2026-01-15",
+    "due_date": None,
+    "vendor_name": "Vendor Co",
+    "vendor_address": None,
+    "customer_name": "Customer Co",
+    "customer_address": None,
+    "line_items": [],
+    "subtotal": "20.00",
+    "tax": None,
+    "total": "20.00",
+    "currency": "USD",
+}
+
+
+def test_correction_round_trip() -> None:
+    extraction_id = _make_extraction_row()
+
+    response = client.put(f"/extractions/{extraction_id}/correction", json=VALID_CORRECTION)
+
+    assert response.status_code == 200
+    # The correction must be visible on review, beside the original data.
+    document = client.get("/documents/1").json()
+    stored = document["extractions"][0]
+    assert stored["corrected_data"]["invoice_number"] == "INV-1-FIXED"
+    assert stored["data"] == FAKE_RESULT  # original untouched
+
+
+def test_correction_must_pass_the_schema() -> None:
+    extraction_id = _make_extraction_row()
+    bad_correction = dict(VALID_CORRECTION, total="twenty dollars")
+
+    response = client.put(f"/extractions/{extraction_id}/correction", json=bad_correction)
+
+    assert response.status_code == 422
+    assert "total" in response.json()["detail"]
+
+
+def test_correction_for_unknown_extraction_is_404() -> None:
+    response = client.put("/extractions/99999/correction", json=VALID_CORRECTION)
+    assert response.status_code == 404
