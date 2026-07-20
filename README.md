@@ -88,6 +88,31 @@ harness exists to measure as the test set grows harder.
 Regenerate anytime — the sample set is deterministic (seeded generator,
 committed alongside its output), so numbers are reproducible.
 
+## Known limitations
+
+Two limitations found by testing on real documents. Both are cases the
+system currently cannot *detect*, which is what makes them worth naming —
+each has a standard fix that would be the natural next iteration.
+
+- **The model cannot signal a wrong document type.** Extraction forces a
+  tool call for the requested type, so a document that doesn't match (e.g.
+  a résumé sent as `bank_statement`) still produces schema-valid output,
+  recorded as `succeeded`. Validation checks *shape*, not whether the
+  document is even the right kind. A production version would add a
+  classification/confidence step, or an "is this the expected type?" field
+  the model can answer, so a mismatch surfaces as data instead of a
+  confident-but-meaningless result.
+
+- **The fast path trusts the embedded text layer unconditionally.** OCR
+  only runs when a page has *no* text layer. A page that has a *corrupt*
+  text layer — e.g. a PDF whose font subset maps ligatures wrongly, so
+  "automation" is stored as "automaKon" — is trusted and passed to the
+  model as-is, and the model faithfully copies the garbage. There is no
+  quality check to notice a garbled text layer and fall back to OCR (which,
+  reading the correctly-rendered pixels, would often be more accurate). A
+  production version would score text-layer quality and prefer OCR when it
+  looks unreliable.
+
 ## Setup
 
 Requirements: Python 3.12+, Postgres 16, and two Homebrew packages for the
