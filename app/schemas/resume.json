@@ -1,0 +1,119 @@
+{
+  "description": "A resume (CV): a job applicant's summary of their contact details, work history, education, and skills.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "full_name": {
+        "type": "string",
+        "description": "The applicant's full name, exactly as written at the top of the resume."
+      },
+      "email": {
+        "type": ["string", "null"],
+        "description": "The applicant's email address, or null if not listed."
+      },
+      "phone": {
+        "type": ["string", "null"],
+        "description": "The applicant's phone number exactly as written, or null if not listed."
+      },
+      "location": {
+        "type": ["string", "null"],
+        "description": "City/state/country the applicant lists as their location, or null if not stated."
+      },
+      "links": {
+        "type": "array",
+        "description": "Any URLs listed (LinkedIn, GitHub, portfolio site). Empty array if none.",
+        "items": {
+          "type": "string",
+          "description": "One URL, exactly as written."
+        }
+      },
+      "summary": {
+        "type": ["string", "null"],
+        "description": "The professional summary or objective paragraph, exactly as written, or null if the resume has none."
+      },
+      "work_experience": {
+        "type": "array",
+        "description": "Every job listed, in the order they appear on the resume.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "job_title": {
+              "type": "string",
+              "description": "The position title, e.g. \"Software Engineer\"."
+            },
+            "company": {
+              "type": "string",
+              "description": "The employer's name."
+            },
+            "start_date": {
+              "type": ["string", "null"],
+              "description": "When the job started, exactly as written (e.g. \"Jan 2023\" or \"2023\"), or null if not stated. Do not reformat."
+            },
+            "end_date": {
+              "type": ["string", "null"],
+              "description": "When the job ended, exactly as written. Use \"Present\" if the resume says the role is current; null if no dates are given."
+            },
+            "description": {
+              "type": ["string", "null"],
+              "description": "The bullet points or paragraph describing the role, joined into one string with newlines, or null if none."
+            }
+          },
+          "required": ["job_title", "company", "start_date", "end_date", "description"],
+          "additionalProperties": false
+        }
+      },
+      "education": {
+        "type": "array",
+        "description": "Every education entry listed, in the order they appear.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "degree": {
+              "type": "string",
+              "description": "The degree or program, e.g. \"B.S. Computer Engineering\"."
+            },
+            "institution": {
+              "type": "string",
+              "description": "The school's name."
+            },
+            "graduation_date": {
+              "type": ["string", "null"],
+              "description": "Graduation date or expected graduation, exactly as written (e.g. \"May 2026\"), or null if not stated."
+            }
+          },
+          "required": ["degree", "institution", "graduation_date"],
+          "additionalProperties": false
+        }
+      },
+      "skills": {
+        "type": "array",
+        "description": "Individual skills listed on the resume (languages, tools, frameworks), one string each. Split comma-separated lists into separate entries. Empty array if no skills section.",
+        "items": {
+          "type": "string",
+          "description": "One skill, e.g. \"Python\" or \"PostgreSQL\"."
+        }
+      },
+      "certifications": {
+        "type": "array",
+        "description": "Certifications or licenses listed, one string each, exactly as written. Empty array if none.",
+        "items": {
+          "type": "string",
+          "description": "One certification, e.g. \"AWS Certified Solutions Architect\"."
+        }
+      }
+    },
+    "required": [
+      "full_name",
+      "email",
+      "phone",
+      "location",
+      "links",
+      "summary",
+      "work_experience",
+      "education",
+      "skills",
+      "certifications"
+    ],
+    "additionalProperties": false
+  }
+}
